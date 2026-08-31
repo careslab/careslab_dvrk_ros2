@@ -211,7 +211,6 @@ class Autocamera_node_handler:
         
     # This needs to be run before anything can be expected
     def spin(self):
-        self.__init_nodes__() # initialize all the nodes, subscribers and publishers
         rclpy.spin(self.node)
      
     def set_autocamera_params(self, inner_zone, dead_zone):
