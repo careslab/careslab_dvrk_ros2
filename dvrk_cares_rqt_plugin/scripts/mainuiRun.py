@@ -4,12 +4,13 @@ from tempfile import TemporaryFile
 from PyQt5 import QtCore, QtGui, QtWidgets
 from PyQt5.uic import loadUi
 
-from mainui import Ui_MainWindow
+from mainui import Ui_MainWindow, enable_ctrl_c
 import rclpy
 from rclpy.node import Node
 from rclpy.qos import QoSProfile, DurabilityPolicy
 from std_msgs.msg import String, Float32, Bool, Int16, Empty
 import threading
+import sys
 
 class MainGUIConnections(QtWidgets.QMainWindow):
     def __init__(self,ui):
@@ -133,9 +134,8 @@ class MainGUIConnections(QtWidgets.QMainWindow):
             self.pubDict["home"].publish(Empty())
         except Exception:
             print('Error home button callback')
-        
-if __name__ == '__main__':
-    import sys
+
+def main(args=None):
     app = QtWidgets.QApplication(sys.argv)
     # create an empty dialog box
     Dialog = QtWidgets.QMainWindow()
@@ -145,7 +145,11 @@ if __name__ == '__main__':
     ui.setupUi(Dialog)
     #instance of the MainGUI connection class
     mgui = MainGUIConnections(ui)
+    timer = enable_ctrl_c(app)
     # show the dialgo
     Dialog.show()
     # run until exit
     sys.exit(app.exec_())
+    
+if __name__ == '__main__':
+    main()

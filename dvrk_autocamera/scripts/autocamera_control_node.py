@@ -27,6 +27,7 @@ import configparser
 import pexpect
 import time
 from time import strptime
+from camera_info_publisher import CameraInfoPublisher
 
 class MODE:
     simulation = "SIMULATION"
@@ -39,7 +40,7 @@ class Autocamera_node_handler:
     
     DEBUG = True
     
-    def __init__(self, mode=MODE.simulation):
+    def __init__(self, mode=MODE.hardware):
         print("Starting autocamera control node")
         self.node = Node('autocamera_control_node')
         self.qos_profile = QoSProfile(
@@ -82,9 +83,7 @@ class Autocamera_node_handler:
         
         self.initialize_psms_initialized = 30
         self.__DEBUG_GRAPHICS__ = False
-    
-        self.__init_nodes__()
-        
+                    
         # For camera clutch control    
         self.camera_clutch_pressed = False        
         self.ecm_manual_control_lock_mtml_msg = None
@@ -92,6 +91,9 @@ class Autocamera_node_handler:
         self.mtml_start_position = None
         self.mtml_end_position = None
         
+        self.__init_nodes__()
+        self.initialize_camera_info()
+                
         # Get zoom parameters from config file
         self.config = configparser.ConfigParser()
         self.config_file = '../config/autocamera.conf'
@@ -109,16 +111,19 @@ class Autocamera_node_handler:
         self.__hw_psm1__ = robot('PSM1')
         self.__hw_psm2__ = robot('PSM2')
     
-        self.logerror("start", debug=True)
+        self.node.get_logger().info("start")
         
         # Publishers to the simulation
         self.pub_ecm = self.node.create_publisher(JointState, '/dvrk_ecm/joint_states_robot', self.qos_profile)
         self.__pub_psm1__ = self.node.create_publisher(JointState, '/dvrk_psm1/joint_states_robot', self.qos_profile)
         self.__pub_psm2__ = self.node.create_publisher(JointState, '/dvrk_psm2/joint_states_robot', self.qos_profile)
         
+        # self.__pub_cam_info_left__ = self.node.create_publisher(CameraInfo, '/autocamera/info/left', self.qos_profile)
+        # self.__pub_cam_info_right__ = self.node.create_publisher(CameraInfo, '/autocamera/info/right', self.qos_profile)
+                
         # Get the joint angles from the simulation
         self.sub_ecm_sim = self.node.create_subscription(JointState, '/dvrk_ecm/joint_states', self.add_ecm_jnt, self.qos_profile)
-        self.sub_caminfo = self.node.create_subscription(CameraInfo, '/fakecam_node/camera_info', self.get_cam_info, self.qos_profile)
+        self.sub_caminfo = self.node.create_subscription(CameraInfo, '/autocamera/info', self.get_cam_info, self.qos_profile)
         
         if self.__AUTOCAMERA_MODE__ == MODE.hardware :
             # Get the joint angles from the hardware and move the simulation from hardware
@@ -166,9 +171,10 @@ class Autocamera_node_handler:
         self.sub_keep = self.node.create_subscription(String, '/autocamera/keep', self.keepCallback, self.qos_profile)
         self.sub_find_tools = self.node.create_subscription(Empty, '/autocamera/find_tools', self.findToolsCallback, self.qos_profile)
         self.sub_inner_zoom = self.node.create_subscription(Float32, '/autocamera/inner_zoom_value', self.setInnerZoomCallback, self.qos_profile)
-        self.sub_outer_zoom = self.node.create_subscription(Float32, '/autocamera/outer_zoom_value', self.setOuterZoomCallback, self.qos_profile)
+        self.sub_outer_zoom = self.node.create_subscription(Float32, '/autocamera/outer_zoom_value', self.setOuterZoomCallback, self.qos_profile)     
 
-
+        rclpy.spin(self.node)
+        
     def shutdown(self):
         try:
             for attr_name in [
@@ -209,9 +215,11 @@ class Autocamera_node_handler:
         except Exception:
             print("couldn't unregister all the topics")
         
+        self.node.destroy_node()
+        
     # This needs to be run before anything can be expected
-    def spin(self):
-        rclpy.spin(self.node)
+    # def spin(self):
+    #     rclpy.spin(self.node)
      
     def set_autocamera_params(self, inner_zone, dead_zone):
         self.autocamera.zoom_deadzone_radius = dead_zone
@@ -503,10 +511,14 @@ class Autocamera_node_handler:
     
     # camera info callback
     def get_cam_info(self, msg):
-        if msg.header.frame_id == '/fake_cam_left_optical_link':
+        frame_id = msg.header.frame_id
+        self.initialize_camera_info(msg)
+        if 'left' in frame_id:
             self.cam_info['left'] = msg
-        elif msg.header.frame_id == '/fake_cam_right_optical_link':
+            # self.__pub_cam_info_left__.publish(msg)
+        elif 'right' in frame_id:
             self.cam_info['right'] = msg
+            # self.__pub_cam_info_right__.publish(msg)
         
 
     def left_image_cb(self, image_msg):
@@ -525,8 +537,34 @@ class Autocamera_node_handler:
             msg.position = [-0.84 , -0.53, 0.10, 0.00, 0.00, 0.00, 0.00]
             self.__pub_psm2__.publish(msg)
             self.logerror('psms initialized!')
-            
     
+    def initialize_camera_info(self, _msg=None):
+        # Camera intrinsics fund in home/.ros/camera_info
+        # NOTE if there are issues with camera tracking, do calibration and update these values
+        msg_left = CameraInfo()
+        msg_left.header.frame_id = 'fake_cam_left_optical_link'
+        msg_left.width = 640
+        msg_left.height = 480
+        msg_left.distortion_model = 'plumb_bob'
+        msg_left.k = [730.856864, 0.0, 327.92552, 0.0, 751.227661, 275.954225, 0.0, 0.0, 1.0]
+        msg_left.d = [-0.360538, 0.534555, 0.018933, -0.007486, 0.0]
+        msg_left.r = [0.998949, -0.00458, -0.045599, 0.004671, 0.999987, 0.001881, 0.04559, -0.002092, 0.998958]
+        msg_left.p = [793.767919, 0.0, 326.577679, 0.0, 0.0, 793.767919, 269.42709, 0.0, 0.0, 0.0, 1.0, 0.0]
+        self.cam_info['left'] = msg_left
+        # self.__pub_cam_info_left__.publish(msg_left)
+                
+        msg_right = CameraInfo()
+        msg_right.header.frame_id = 'fake_cam_right_optical_link'
+        msg_right.width = 640
+        msg_right.height = 480
+        msg_right.distortion_model = 'plumb_bob'
+        msg_right.k = [730.856864, 0.0, 327.92552, 0.0, 751.227661, 275.954225, 0.0, 0.0, 1.0]
+        msg_right.d = [-0.360538, 0.534555, 0.018933, -0.007486, 0.0]
+        msg_right.r = [0.998949, -0.00458, -0.045599, 0.004671, 0.999987, 0.001881, 0.04559, -0.002092, 0.998958]
+        msg_right.p = [793.767919, 0.0, 326.577679, -4.3657235545, 0.0, 793.767919, 269.42709, 0.0, 0.0, 0.0, 1.0, 0.0]
+        self.cam_info['right'] = msg_right
+        # self.__pub_cam_info_right__.publish(msg_right)
+   
     def set_mode(self, mode):
         """ Values:
             MODE.simulation
@@ -578,7 +616,7 @@ def main():
     #node_handler.set_mode(__mode__)
     node_handler.debug_graphics(True)
     try:
-        node_handler.spin()
+        None # node_handler.spin()
     except KeyboardInterrupt:
         pass
     finally:

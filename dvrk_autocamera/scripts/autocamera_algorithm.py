@@ -19,7 +19,7 @@ import tf2_ros
 import numpy as np
 from scipy.spatial.transform import Rotation as ScipyRotation
 from rclpy.node import Node
-from urdf_kdl_utils import forward_kinematics, pos_rot_to_homo_mat, to_homo_mat, to_pos_euler
+from urdf_kdl_utils import forward_kinematics, pos_rot_to_homo_mat, to_homo_mat, to_pos_euler, inverse_kinematics
 
 
 class Autocamera:
@@ -204,7 +204,7 @@ class Autocamera:
                 marker.points.append(p)
         else:
             r = self.find_rotation_matrix_between_two_vectors([1,0,0], [0,0,1])
-            rot = pose[0:3,0:3] * r
+            rot = pose[0:3,0:3] @ r
             pose2 = np.matrix(np.identity(4))
             pose2[0:3,0:3] = rot
             pose2[0:3,3] = np.asarray(pose[0:3,3]).reshape(-1, 1)
@@ -316,17 +316,15 @@ class Autocamera:
         
         new_ecm_position = np.array([x(t), y(t), z(t)])
 
-        ecm_pose[0:3,0:3] =  r* ecm_pose[0:3,0:3]     #Row 0-3 and column 0-3 for a 3x3 rotation matrix
+        ecm_pose[0:3,0:3] = r @ ecm_pose[0:3,0:3]     # Row 0-3 and column 0-3 for a 3x3 rotation matrix
         ecm_pose[0:3,3] = new_ecm_position            #Entire fourth column (position vector)
         self.add_marker(ecm_pose, '/target_ecm_pose', [0,0,1], Marker.ARROW, scale=[.1,.005,.005])
         output_msg = clean_joints['ecm']
         
         p = None  # Initialize p to None before try block
-        try:
-            p = self.ecm_kin.inverse(ecm_pose, q_guess=output_msg.position, min_joints=None, max_joints=None, maxiter=10000,eps=.001)
-            
-        except Exception as e:
-            self._node.get_logger().error('error')
+        
+        p = inverse_kinematics(self.ecm_kin, ecm_pose, q_guess=output_msg.position, maxiter=10000,eps=.001)
+                
         if p is not None:  
             p[3] = 0
             output_msg.position = p
@@ -336,7 +334,7 @@ class Autocamera:
 #         self.last_midpoint = mid_point
         return output_msg
     
-    def find_2d_tool_coordinates_in_3d(self, cam_info, clean_joints):
+    def find_2d_tool_coordinates_in_3d(self, cam_info, clean_joints): # This function is not called so it may not matter
         if cam_info is not None:
             psm1_kin_to_wrist = KDLKinematics(self.psm1_robot, self.psm1_robot.links[0].name, self.psm1_robot.links[-5].name)
             T1W = psm1_kin_to_wrist.forward(clean_joints['psm1'].position)
@@ -353,7 +351,7 @@ class Autocamera:
             p1 = T1W[0:4,3]
             p2 = T2W[0:4,3]
             
-            T2E = TEW_inv * T2W
+            T2E = TEW_inv @ T2W
     
     #         ig = image_geometry.PinholeCameraModel()
             ig = image_geometry.StereoCameraModel()
@@ -370,9 +368,9 @@ class Autocamera:
             
 #             rotate_vector = lambda x: (r * np.array([ [x[0]], [x[1]], [x[2]], [1] ]) )[0:3,3]
              
-            l1, r1 = ig.project3dToPixel( ( r_inv * TEW_inv * T1W )[0:3,3]) # tool1 left and right pixel positions
-            l2, r2 = ig.project3dToPixel( ( r_inv * TEW_inv * T2W )[0:3,3]) # tool2 left and right pixel positions
-            lm, rm = ig.project3dToPixel( ( r_inv * TEW_inv * mid_point)[0:3,0]) # midpoint left and right pixel positions
+            l1, r1 = ig.project3dToPixel( ( r_inv @ TEW_inv @ T1W )[0:3,3]) # tool1 left and right pixel positions
+            l2, r2 = ig.project3dToPixel( ( r_inv @ TEW_inv @ T2W )[0:3,3]) # tool2 left and right pixel positions
+            lm, rm = ig.project3dToPixel( ( r_inv @ TEW_inv @ mid_point)[0:3,0]) # midpoint left and right pixel positions
     #         add_100 = lambda x : (x[0] *.5 + cam_info.width/2, x[1])
     #         l1 = add_100(l1)
     #         l2 = add_100(l2)
@@ -483,13 +481,14 @@ class Autocamera:
                  
     def find_zoom_level(self, msg, cam_info, clean_joints):
         if cam_info is not None:
-            psm1_kin_to_wrist = KDLKinematics(self.psm1_robot, self.psm1_robot.links[0].name, self.psm1_robot.links[-1].name)
-            T1W = psm1_kin_to_wrist.forward(clean_joints['psm1'].position)
+            psm1_pos, psm1_rot = forward_kinematics(self.psm1_kin, clean_joints['psm1'].position)
+            T1W = pos_rot_to_homo_mat(psm1_pos, psm1_rot)
             
-            psm2_kin_to_wrist = KDLKinematics(self.psm2_robot, self.psm2_robot.links[0].name, self.psm2_robot.links[-1].name)
-            T2W = psm2_kin_to_wrist.forward(clean_joints['psm2'].position)
+            psm2_pos, psm2_rot = forward_kinematics(self.psm2_kin, clean_joints['psm2'].position)
+            T2W = pos_rot_to_homo_mat(psm2_pos, psm2_rot)
             
-            TEW = self.ecm_kin.forward(clean_joints['ecm'].position)
+            ecm_pos, ecm_rot = forward_kinematics(self.ecm_kin, clean_joints['ecm'].position)
+            TEW = pos_rot_to_homo_mat(ecm_pos, ecm_rot)
             TEW_inv = np.linalg.inv(TEW)
             T1W_inv = np.linalg.inv(T1W)
             T2W_inv = np.linalg.inv(T2W)
@@ -503,31 +502,27 @@ class Autocamera:
     #         ig = image_geometry.PinholeCameraModel()
             ig = image_geometry.StereoCameraModel()
             
-            ig.fromCameraInfo(cam_info['right'], cam_info['left'])
-            
+            ig.fromCameraInfo(cam_info['left'], cam_info['right'])
+
             # Format in fakecam.launch:  x y z  yaw pitch roll [fixed-axis rotations: x(roll),y(pitch),z(yaw)]
             # Format for PoseConv.to_homo_mat:  (x,y,z)  (roll, pitch, yaw) [fixed-axis rotations: x(roll),y(pitch),z(yaw)]
-            r = PoseConv.to_homo_mat( [ (0.0, 0.0, 0.0), (0.0, 0.0, 1.57079632679) ])
+            r = to_homo_mat( [ (0.0, 0.0, 0.0), (0.0, 0.0, 1.57079632679) ])
             r_inv = np.linalg.inv(r);
-            
-#             r = np.linalg.inv(r)
-            self.logerror( r.__str__())
-            
+                        
 #             rotate_vector = lambda x: (r * np.array([ [x[0]], [x[1]], [x[2]], [1] ]) )[0:3,3]
              
             self.add_marker(T2W, '/left_arm', scale=[.002,.002,.002])
-            
-            
-            l1, r1 = ig.project3dToPixel( ( r_inv * TEW_inv * T1W )[0:3,3]) # tool1 left and right pixel positions
-            l2, r2 = ig.project3dToPixel( ( r_inv * TEW_inv * T2W )[0:3,3]) # tool2 left and right pixel positions
-            lm, rm = ig.project3dToPixel( ( r_inv * TEW_inv * mid_point)[0:3,0]) # midpoint left and right pixel positions
+                        
+            l1, r1 = ig.project3dToPixel( ( r_inv @ TEW_inv @ T1W )[0:3,3]) # tool1 left and right pixel positions
+            l2, r2 = ig.project3dToPixel( ( r_inv @ TEW_inv @ T2W )[0:3,3]) # tool2 left and right pixel positions
+            lm, rm = ig.project3dToPixel( ( r_inv @ TEW_inv @ mid_point)[0:3]) # midpoint left and right pixel positions
     #         add_100 = lambda x : (x[0] *.5 + cam_info.width/2, x[1])
     #         l1 = add_100(l1)
     #         l2 = add_100(l2)
     #         lm = add_100(lm)
 
             self.zoom_level_positions = {'l1':l1, 'r1':r1, 'l2':l2, 'r2':r2, 'lm':lm, 'rm':rm}    
-
+            
             test1_l, test1_r = ig.project3dToPixel( [1,0,0])
             test2_l, test2_r = ig.project3dToPixel( [0,0,1])
             self.logerror('\ntest1_l = ' + test1_l.__str__() + '\ntest2_l = ' + test2_l.__str__() )
@@ -536,7 +531,6 @@ class Autocamera:
             msg.position[3] = 0
 #             zoom_percentage = self.zoom_fitness(cam_info=cam_info['left'], mid_point=lm, inner_margin=.20,
 #                                             deadzone_margin_3d= .70, tool_point= l1)
-             
             mp = ( int(l1[0]+l2[0])/2, int(l1[1] + l2[1])/2)
             zoom_percentage = self.zoom_fitness2(cam_info['left'], mid_point=mp, tool_point=l1, 
                                             tool_point2=l2, radius=self.zoom_innerzone_radius, deadzone_radius=self.zoom_deadzone_radius)
@@ -629,7 +623,11 @@ class Autocamera:
         a = dist(corner, point1)
         b = dist(corner, point2)
         c = dist(point1, point2) 
-        return np.arccos( (a**2 + b**2 - c**2)/( 2 *a*b))
+        if a == 0.0 or b == 0.0:
+            return 0.0
+        cos_theta = (a**2 + b**2 - c**2) / (2 * a * b)
+        cos_theta = np.clip(cos_theta, -1.0, 1.0)
+        return np.arccos(cos_theta)
                 
     def find_distance_between_point_and_line(self, point, line_point1, line_point2):
         dist = lambda a,b : norm( [float(i)-float(j) for i,j in zip(a,b)] )
@@ -669,7 +667,7 @@ class Autocamera:
     
     def compute_viewangle(self, joint, cam_info, pos_track):
         kinematics = lambda name: self.psm1_kin if name == 'psm1' else self.psm2_kin if name == 'psm2' else self.ecm_kin 
-        clean_joints = {}
+        clean_joints = {}              
         # TODO fix error when running control node
         try:
             joint_names = joint.keys()

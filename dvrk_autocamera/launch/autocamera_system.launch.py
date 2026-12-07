@@ -1,0 +1,19 @@
+from launch import LaunchDescription
+from launch_ros.actions import Node
+
+
+def generate_launch_description():
+  return LaunchDescription([
+      Node(
+          package='dvrk_cares_rqt_plugin',
+          executable='mainui',
+          name='dvrk_mainui',
+          output='screen',
+      ),
+      Node(
+          package='dvrk_assistant_bridge',
+          executable='bridge',
+          name='dvrk_assistant_bridge',
+          output='screen',
+      ),
+  ])

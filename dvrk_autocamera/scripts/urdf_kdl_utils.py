@@ -139,3 +139,54 @@ def load_urdf_from_file(file_path):
         return URDF.from_xml_string(urdf_string)
     except Exception as e:
         raise RuntimeError(f"Failed to load URDF from file {file_path}: {e}")
+
+
+def inverse_kinematics(chain, target_pose, q_guess=None, maxiter=10000, eps=0.001):
+    """Compute inverse kinematics using PyKDL.
+    
+    Args:
+        chain: PyKDL chain object
+        target_pose: 4x4 homogeneous transformation matrix (numpy array)
+        q_guess: Initial guess for joint angles (list or array). If None, uses zeros.
+        maxiter: Maximum iterations for IK solver
+        eps: Convergence tolerance
+    
+    Returns:
+        List of joint angles if successful, None otherwise
+    """
+    nr_joints = chain.getNrOfJoints()
+    
+    # Create solvers
+    fk_solver = PyKDL.ChainFkSolverPos_recursive(chain)
+    vel_solver = PyKDL.ChainIkSolverVel_pinv(chain)
+    pos_solver = PyKDL.ChainIkSolverPos_NR(chain, fk_solver, vel_solver, maxiter, eps)
+    
+    # Set up joint arrays
+    q_init = PyKDL.JntArray(nr_joints)
+    q_out = PyKDL.JntArray(nr_joints)
+    
+    # Fill initial guess
+    if q_guess is None:
+        for i in range(nr_joints):
+            q_init[i] = 0.0
+    else:
+        for i in range(min(len(q_guess), nr_joints)):
+            q_init[i] = q_guess[i]
+    
+    # Convert numpy homogeneous matrix to PyKDL Frame
+    rot_matrix = target_pose[0:3, 0:3]
+    kdl_rotation = PyKDL.Rotation(
+        rot_matrix[0, 0], rot_matrix[0, 1], rot_matrix[0, 2],
+        rot_matrix[1, 0], rot_matrix[1, 1], rot_matrix[1, 2],
+        rot_matrix[2, 0], rot_matrix[2, 1], rot_matrix[2, 2]
+    )
+    kdl_frame = PyKDL.Frame(kdl_rotation, PyKDL.Vector(target_pose[0, 3], target_pose[1, 3], target_pose[2, 3]))
+    
+    # Solve
+    result = pos_solver.CartToJnt(q_init, kdl_frame, q_out)
+    
+    # Return result
+    if result == 1:  # Success
+        return [q_out[i] for i in range(nr_joints)]
+    else:
+        return None
