@@ -142,7 +142,7 @@ def get_psm1_chain():
         f.write(xml_string)
         
     ok, psm1_tree = urdf.treeFromString(xml_string)
-    psm1_kin = psm1_tree.getChain("world", "psm1_tool_tip_link")
+    psm1_kin = psm1_tree.getChain("world", "PSM1_tool_tip_link")
     return psm1_kin         
 
 def get_psm2_chain():

@@ -512,10 +512,8 @@ class Autocamera_node_handler:
         self.initialize_camera_info(msg)
         if 'left' in frame_id:
             self.cam_info['left'] = msg
-            # self.__pub_cam_info_left__.publish(msg)
         elif 'right' in frame_id:
             self.cam_info['right'] = msg
-            # self.__pub_cam_info_right__.publish(msg)
         
 
     def left_image_cb(self, image_msg):

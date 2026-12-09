@@ -34,10 +34,10 @@ class MainGUIConnections(QtWidgets.QMainWindow):
         
         self.pubDict = {}
         self.pubDict["autocamRun"] = self.node.create_publisher(
-            Bool, "/assistant/autocamera/run", 10
+            Bool, "/autocamera/run", 10
         )
         self.pubDict["autocamTrack"] = self.node.create_publisher(
-            String, "/assistant/autocamera/track", 10
+            String, "/autocamera/track", 10
         )
         self.pubDict["home"] = self.node.create_publisher(
             Empty, "/assistant/dvrk_home", 10

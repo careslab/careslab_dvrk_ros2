@@ -21,5 +21,11 @@ def generate_launch_description():
           executable='camera_info_pub',
           name='camera_info_pub',
           output='screen',
-      )
+      ),
+    #   Node(
+    #       package='dvrk_autocamera',
+    #       executable='autocamera_control_node',
+    #       name='autocamera_control_node',
+    #       output='screen',
+    #   )
   ])

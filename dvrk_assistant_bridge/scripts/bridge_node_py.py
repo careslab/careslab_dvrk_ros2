@@ -49,10 +49,10 @@ class AssistantBridge(Node):
         # Subscribers
         #--------------------------------------------------------
         # Autocamera
-        self.create_subscription(Bool, "/assistant/autocamera/run", self.autocameraRunCallback, 10)
-        self.create_subscription(String, "/assistant/autocamera/track", self.autocameraTrackCallback, 10)
-        self.create_subscription(String, "/assistant/autocamera/keep", self.autocameraKeepCallback, 10)
-        self.create_subscription(Empty, "/assistant/autocamera/find_tools", self.autocameraFindToolsCallback, 10)
+        self.create_subscription(Bool, "/autocamera/run", self.autocameraRunCallback, 10)
+        self.create_subscription(String, "/autocamera/track", self.autocameraTrackCallback, 10)
+        self.create_subscription(String, "/autocamera/keep", self.autocameraKeepCallback, 10)
+        self.create_subscription(Empty, "/autocamera/find_tools", self.autocameraFindToolsCallback, 10)
         # Note: Changed subscriber types below to Int16 to match publisher payload logic
         self.create_subscription(Int16, "/assistant/autocamera/inner_zoom_value", self.autocameraInnerZoomCallback, 10)
         self.create_subscription(Int16, "/assistant/autocamera/outer_zoom_value", self.autocameraOuterZoomCallback, 10)
