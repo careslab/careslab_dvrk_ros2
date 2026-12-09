@@ -34,6 +34,7 @@ setup(
     entry_points={
         'console_scripts': [
             'autocamera_control_node = autocamera_control_node:main',
+            'camera_info_pub = camera_info_publisher:main'
         ],
     },
 )

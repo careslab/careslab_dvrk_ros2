@@ -16,4 +16,10 @@ def generate_launch_description():
           name='dvrk_assistant_bridge',
           output='screen',
       ),
+      Node(
+          package='dvrk_autocamera',
+          executable='camera_info_pub',
+          name='camera_info_pub',
+          output='screen',
+      )
   ])

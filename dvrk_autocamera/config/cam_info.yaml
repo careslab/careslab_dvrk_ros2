@@ -1,0 +1,19 @@
+left:
+  frame_id: "left_camera_optical_frame"
+  width: 640
+  height: 480
+  distortion_model: "plumb_bob"
+  k_matrix: [525.0, 0.0, 319.5, 0.0, 525.0, 239.5, 0.0, 0.0, 1.0]
+  d_coeff: [-0.24, 0.09, 0.0, 0.0, 0.0]
+  r_matrix: [1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0]
+  p_matrix: [525.0, 0.0, 319.5, 0.0, 0.0, 525.0, 239.5, 0.0, 0.0, 0.0, 1.0, 0.0]
+
+right:
+  frame_id: "right_camera_optical_frame"
+  width: 640
+  height: 480
+  distortion_model: "plumb_bob"
+  k_matrix: [525.0, 0.0, 319.5, 0.0, 525.0, 239.5, 0.0, 0.0, 1.0]
+  d_coeff: [-0.24, 0.09, 0.0, 0.0, 0.0]
+  r_matrix: [1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0]
+  p_matrix: [525.0, 0.0, 319.5, -45.0, 0.0, 525.0, 239.5, 0.0, 0.0, 0.0, 1.0, 0.0]

@@ -27,7 +27,7 @@ import configparser
 import pexpect
 import time
 from time import strptime
-from camera_info_publisher import CameraInfoPublisher
+from camera_info_publisher import StereoCameraInfoPublisher
 
 class MODE:
     simulation = "SIMULATION"
@@ -117,10 +117,7 @@ class Autocamera_node_handler:
         self.pub_ecm = self.node.create_publisher(JointState, '/dvrk_ecm/joint_states_robot', self.qos_profile)
         self.__pub_psm1__ = self.node.create_publisher(JointState, '/dvrk_psm1/joint_states_robot', self.qos_profile)
         self.__pub_psm2__ = self.node.create_publisher(JointState, '/dvrk_psm2/joint_states_robot', self.qos_profile)
-        
-        # self.__pub_cam_info_left__ = self.node.create_publisher(CameraInfo, '/autocamera/info/left', self.qos_profile)
-        # self.__pub_cam_info_right__ = self.node.create_publisher(CameraInfo, '/autocamera/info/right', self.qos_profile)
-                
+                        
         # Get the joint angles from the simulation
         self.sub_ecm_sim = self.node.create_subscription(JointState, '/dvrk_ecm/joint_states', self.add_ecm_jnt, self.qos_profile)
         self.sub_caminfo = self.node.create_subscription(CameraInfo, '/autocamera/info', self.get_cam_info, self.qos_profile)
@@ -453,9 +450,9 @@ class Autocamera_node_handler:
         self.joint_angles[name] = msg
 
         #Dont return if in simulation since there is no need for head sensor and clutch
-        if self.__AUTOCAMERA_MODE__ != MODE.simulation:
-            if self.headsensor_active == False or self.repositioning_clutch_active == True:
-                return
+        # if self.__AUTOCAMERA_MODE__ != MODE.simulation:
+        #     if self.headsensor_active == False or self.repositioning_clutch_active == True:
+        #         return
         if not None in self.joint_angles.values():
             if self.initialize_psms_initialized>0 and self.__AUTOCAMERA_MODE__ == MODE.simulation:
                 self.initialize_psms()
