@@ -61,7 +61,8 @@ class Autocamera_node_handler:
         
         self.jnt_msg = JointState()
         self.joint_angles = {'ecm':None, 'psm1':None, 'psm2':None}
-        self.cam_info = {'left':CameraInfo(), 'right':CameraInfo()}
+        # self.cam_info = {'left':CameraInfo(), 'right':CameraInfo()}
+        self.cam_info = {'left': None, 'right': None}
         
         self.last_ecm_jnt_pos = None
 

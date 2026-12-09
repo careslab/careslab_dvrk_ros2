@@ -480,7 +480,7 @@ class Autocamera:
         return ( x,y )
                  
     def find_zoom_level(self, msg, cam_info, clean_joints):
-        if cam_info is not None:
+        if cam_info['left'] is not None and cam_info['right'] is not None:
             psm1_pos, psm1_rot = forward_kinematics(self.psm1_kin, clean_joints['psm1'].position)
             T1W = pos_rot_to_homo_mat(psm1_pos, psm1_rot)
             
@@ -503,7 +503,7 @@ class Autocamera:
             ig = image_geometry.StereoCameraModel()
             
             ig.fromCameraInfo(cam_info['left'], cam_info['right'])
-
+            
             # Format in fakecam.launch:  x y z  yaw pitch roll [fixed-axis rotations: x(roll),y(pitch),z(yaw)]
             # Format for PoseConv.to_homo_mat:  (x,y,z)  (roll, pitch, yaw) [fixed-axis rotations: x(roll),y(pitch),z(yaw)]
             r = to_homo_mat( [ (0.0, 0.0, 0.0), (0.0, 0.0, 1.57079632679) ])
